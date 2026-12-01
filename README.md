@@ -52,13 +52,17 @@ The app's own files are unpacked to `%LOCALAPPDATA%\CarPlayAdvanced\` and replac
 
 ### What is different from the original
 
-- `windows/`: the Windows app (C#, WPF, .NET Framework 4.8) and the bash helpers it runs (`windows/scripts/`).
+- The Windows app (C#, WPF, .NET Framework 4.8) and the bash helpers it runs: its source is not in this repository, but attached
+  to each release as `CarPlayAdvanced-windows-source.zip`.
 - `carplay-advanced-windows.sh`: the original installer with these Windows changes, each marked `WINDOWS EDITION`:
   every command logs in on its own (Git for Windows' ssh cannot share one connection), the HUD probe's question goes to stderr so it
   is shown, `CPA_SSH_PASSWORD` can replace the built-in password, and `CPA_LOCAL_BACKUPS` sets where the backups go on the PC.
 - The plugin (`plugin/`, `src/`) and `carplay-advanced.sh` are the original's, unchanged.
 
 ### Building the exe
+
+Download `CarPlayAdvanced-windows-source.zip` from the release and unzip it into the root of this repository (it makes a
+`windows\` folder next to `plugin\`, which the build embeds), then:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windowsuild.ps1

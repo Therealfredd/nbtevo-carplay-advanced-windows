@@ -3,6 +3,5 @@ __pycache__/
 .DS_Store
 BACKUP/
 .idea/
-windows/bin/
-windows/obj/
-windows/dist/
+# The Windows app source ships as a release asset (CarPlayAdvanced-windows-source.zip), not in the repo.
+windows/
