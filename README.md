@@ -1,3 +1,78 @@
+# nbtevo-carplay-advanced-windows
+
+A Windows fork of [st1ng/nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced): the same CarPlay plugin for
+the BMW / MINI **NBT Evo** head unit (iDrive 5 and 6), with **a Windows app in one exe** that installs it over the car's ENET cable.
+
+> [!WARNING]
+> **Use this entirely at your own risk.**
+>
+> - This is an **unofficial** fork. It is not made, checked or supported by the original author, BMW, MINI, Apple or Harman.
+> - It changes how your car's head unit runs. A mistake, an unsupported software build, a flat battery or a pulled cable during an
+>   install **can leave the head unit not working**, and may affect your **warranty**, your dealer's willingness to service the car,
+>   and anything else that depends on the head unit.
+> - Use it **only on a car you own**, and **never while driving**. You alone are responsible for what it does to your head unit,
+>   your car and its warranty, and for using it lawfully where you drive.
+> - It comes with **no warranty of any kind** and no promise of support. Nobody who wrote or shared it is liable for any damage or
+>   loss, to the extent the law allows (see [LICENSE](LICENSE)).
+>
+> If you are not comfortable with that, do not use it.
+
+## The Windows app
+
+**Download `CarPlayAdvanced.exe`** from this repository's Releases page and double-click it. Nothing is installed on the PC: the exe
+carries the installer, the plugin and its helper scripts inside it.
+
+You need:
+
+- **Windows 10 or 11** (the app uses .NET Framework 4.8, which Windows already has).
+- **Git for Windows**, for its `bash` and `ssh`. If it is missing, the app offers to install it with winget (one click).
+- An **Ethernet port** (built in or USB-Ethernet) and an **ENET cable** (OBD to Ethernet).
+- **SSH enabled on the head unit**: bavarian-ssh-client's *Enable SSH* button (only that one). SSH closes again at every head unit
+  restart.
+- Engine running or a battery charger connected while installing.
+
+The app has three pages:
+
+| Page | What it does |
+|---|---|
+| **1 Connect** | Checks this PC (Git, Ethernet), the connection to the car (`169.254.199.99`, port 22), reads the head unit's software, and can take an optional read-only **snapshot** of every head unit file the install can touch. |
+| **2 Install** | Pick **what to install** (recommended / turn-by-turn only `--hud` / full plugin `--full`) and the **cluster layout** (Automatic / 6WB / 6WA), then press **Install**. Tick **Dry run only** to run every check and see the plan without changing anything. When the install finishes, the chosen cluster layout is set on the head unit and the app offers to restart it. A snapshot or a dry run first is optional. |
+| **Remove & tools** | Uninstall, change the cluster layout later, the HUD probe (it opens its own window, because it asks what you see), head unit status and restart, and the data folders. |
+
+The output of every step shows live at the bottom of the window. Everything you will want to keep goes to
+**`Documents\CarPlay Advanced\`**:
+
+| Folder | What |
+|---|---|
+| `Backups\` | Every head unit file the installer replaces, copied *before* it uploads anything, plus the head unit's own backup, and HUD probe results. |
+| `Logs\` | A log of every installer run. |
+| `Snapshots\` | The optional snapshots (each with `MANIFEST.tsv` holding a SHA-256 of every file, and `COMPLETE` only when it arrived whole). |
+
+The app's own files are unpacked to `%LOCALAPPDATA%\CarPlayAdvanced\` and replaced when a new version runs.
+
+### What is different from the original
+
+- `windows/`: the Windows app (C#, WPF, .NET Framework 4.8) and the bash helpers it runs (`windows/scripts/`).
+- `carplay-advanced-windows.sh`: the original installer with these Windows changes, each marked `WINDOWS EDITION`:
+  every command logs in on its own (Git for Windows' ssh cannot share one connection), the HUD probe's question goes to stderr so it
+  is shown, `CPA_SSH_PASSWORD` can replace the built-in password, and `CPA_LOCAL_BACKUPS` sets where the backups go on the PC.
+- The plugin (`plugin/`, `src/`) and `carplay-advanced.sh` are the original's, unchanged.
+
+### Building the exe
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windowsuild.ps1
+```
+
+It needs the .NET SDK (6 or newer) and writes `windows\dist\CarPlayAdvanced.exe` with its SHA-256. Check out with
+`git config core.autocrlf false` (or rely on `.gitattributes`): the build refuses files with Windows line endings, which would break
+the head unit's scripts.
+
+---
+
+The rest of this README is the original project's, unchanged. Where it says Mac or Linux and `sh carplay-advanced.sh`, the Windows
+app above does the same steps.
+
 # nbtevo-carplay-advanced
 
 Apple CarPlay add-ons for the BMW / MINI **NBT Evo** head unit (iDrive 5 and iDrive 6): a **CarPlay Advanced Settings** menu in
