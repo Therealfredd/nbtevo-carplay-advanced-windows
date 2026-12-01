@@ -1,0 +1,7 @@
+# The head unit and bash need Unix line endings; the Windows app refuses to build without them.
+* text=auto eol=lf
+*.so binary
+*.zip binary
+*.ico binary
+*.png binary
+*.ps1 text eol=crlf
