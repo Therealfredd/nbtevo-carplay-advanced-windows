@@ -74,7 +74,7 @@ the head unit's scripts.
 
 ---
 
-The rest of this README is the original project's, unchanged. Where it says Mac or Linux and `sh carplay-advanced.sh`, the Windows
+The rest of this README is the original project's. Where it says Mac or Linux and `sh carplay-advanced.sh`, the Windows
 app above does the same steps.
 
 # nbtevo-carplay-advanced
@@ -336,8 +336,8 @@ fake KOMBI, and the installer against a simulated head unit (its shell, file sys
 
 ### Skills for AI agents
 
-Much of this project was built with an AI coding agent ([Claude Code](https://claude.com/claude-code)). `AGENTS.md` is written for
-such agents as much as for people, and `.claude/skills/` holds two task guides that an agent loads when the task comes up:
+`AGENTS.md` is written for AI coding agents as much as for people, and `.claude/skills/` holds two task guides that an agent loads
+when the task comes up:
 
 - **`hmi-menu`**: adding, moving or removing menu rows. The menu lives in three files that must agree (the XML, the texts and the
   handlers); its `check_menu.py` checks that they do.
