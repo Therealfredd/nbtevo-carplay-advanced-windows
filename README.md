@@ -27,7 +27,7 @@ You need:
 - **Windows 10 or 11** (the app uses .NET Framework 4.8, which Windows already has).
 - **Git for Windows**, for its `bash` and `ssh`. If it is missing, the app offers to install it with winget (one click).
 - An **Ethernet port** (built in or USB-Ethernet) and an **ENET cable** (OBD to Ethernet).
-- **SSH enabled on the head unit**: bavarian-ssh-client's *Enable SSH* button (only that one). SSH closes again at every head unit
+- **SSH enabled on the head unit**: [bavarian-ssh-client](https://ssh.bavarian-aa.uk/)'s *Enable SSH* button (only that one). SSH closes again at every head unit
   restart.
 - Engine running or a battery charger connected while installing.
 
