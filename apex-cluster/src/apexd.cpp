@@ -26,11 +26,15 @@ struct DrawState {
 };
 
 // one tick of the daemon. Pure logic, testable. Returns a short decision string for the sim.
-inline const char *step(Source &src, const Handles &h, Sink &sink, DrawState &st, u32 nowMs) {
+// navActive: the navigation or CarPlay guidance is drawing in this cell right now. The nav owns the
+// cell (hud.h: "the BMW navigation has priority"), so Apex yields - it blanks and lets them draw.
+inline const char *step(Source &src, const Handles &h, Sink &sink, DrawState &st, u32 nowMs,
+                        bool navActive = false) {
   int speed = 0;
   bool comfort = false;
   bool fresh = src.read(nowMs, speed, comfort);
-  bool blank = !fresh || !comfort;  // blank on missing/stale OR not in comfort (never a wrong speed)
+  // blank on: missing/stale data, not in comfort, or the nav/CarPlay owning the cell.
+  bool blank = !fresh || !comfort || navActive;
   if (blank) {
     if (!st.have || !st.blank) {
       render(sink, h, 0, false);
@@ -99,10 +103,27 @@ static int runStale() {
   return 0;
 }
 
+// nav priority: comfort + fresh, but the navigation owns the cell -> Apex yields (blank), then draws
+// again once the nav lets go.
+static int runNav() {
+  SimSource src;
+  Handles h = defaults();
+  RecordSink sink;
+  DrawState st;
+  bool nav[6] = { false, true, true, false, false, false };
+  for (int i = 0; i < 6; i++) {
+    const char *d = step(src, h, sink, st, (u32)i * 1000, nav[i]);
+    printf("t=%ds  navActive=%d  decision=%-16s shown=%s\n", i, nav[i] ? 1 : 0, d,
+           st.blank ? "blank" : "speed");
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc > 1 && strcmp(argv[1], "--stale") == 0) return runStale();
   if (argc > 1 && strcmp(argv[1], "--sim") == 0) return runSim();
-  printf("usage: apexd --sim | --stale\n");
+  if (argc > 1 && strcmp(argv[1], "--nav") == 0) return runNav();
+  printf("usage: apexd --sim | --stale | --nav\n");
   printf("(the real head-unit loop uses a CanSource fed by the vehicle tap and\n");
   printf(" MostSink(HeadUnitTransport); both car-side pieces are stubbed today.)\n");
   return 0;

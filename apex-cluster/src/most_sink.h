@@ -1,44 +1,44 @@
 // most_sink.h - the one swappable place the drawing goes out to the cluster.
 //
 // apex::render() (apex.h) emits its draw steps into an apex::Sink. MostSink turns each step into a
-// HUDTerminal method call and hands the bytes to a Transport. Two transports:
-//   PcLogTransport    - prints each call, for PC testing.
-//   HeadUnitTransport - sends it over MOST on the car. The actual send is the ONE piece that needs
-//                       the car and the head unit's MOST API; it is a clearly-marked stub here.
+// HUDTerminal method call and hands it to a Transport. Two transports:
+//   PcLogTransport - counts the calls, for PC testing.
+//   PluginTransport - forwards each call to the host plugin's own MOST send on the car.
 //
-// The call content (which method, handle, colour, polygon points) mirrors the proven engine
-// (st1ng/nbtevo-carplay-advanced hud.h: StartResultAck, op 6, to the owner of function block
-// 0x82 / instance 0). The OUTER MOST parcel framing is the head unit's MOST API's job, not built
-// here - that is why HeadUnitTransport is a stub until the car side is confirmed.
+// IMPORTANT (confirmed by reading st1ng/nbtevo-carplay-advanced hud.h): the cluster is reached only
+// through the HOST CarPlay process's existing CDSII MOST stream and the HUDTerminal host + handles
+// the plugin LEARNS by observing the navigation (hud.h send()/request() read the host client object
+// at fixed offsets; hudhandles learns the frame/buffer/text handles). A STANDALONE process has none
+// of that and cannot send. So on the car, Apex is a MODE INSIDE THE PLUGIN, and PluginTransport
+// forwards to the plugin's own `call(fkt, data, n)` - it does not open its own link. That is also how
+// Apex inherits the plugin's navigation priority (see apexd.cpp / README): the BMW navigation and
+// CarPlay guidance own the cell; Apex only draws when they are not.
 #pragma once
 
 #include "apex.h"
 
 namespace apex {
 
-const u16 kFunctionBlock = 0x82;  // HUDTerminal
-const u8  kOpStartResultAck = 6;
+const u16 kFunctionBlock = 0x82;  // HUDTerminal (reference; the plugin's send() sets this)
 
-// a transport carries one HUDTerminal method call (by its method id) to the cluster
 struct Transport {
-  // fkt: method id (apex::kAddPolygon etc). payload: the method's data bytes (handle first).
+  // fkt: method id (apex::kAddPolygon etc). payload: the method's data bytes (handle first, BE).
   virtual void send(u16 fkt, const u8 *payload, int n) = 0;
   virtual ~Transport() {}
 };
 
-inline void put16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }  // big-endian, as the parcels are
+inline void put16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }  // big-endian, as hud.h's be16
 
 struct MostSink : Sink {
   Transport &tx;
   explicit MostSink(Transport &t) : tx(t) {}
 
   void poly(u16 h, const s16 *xy, int points) override {
-    // AddPolygon: [handle][item=0][type=3][count][x,y ...], coords 16-bit
-    u8 d[6 + 4 * 8];  // apex polygons are rectangles (4 points); cap generously
+    u8 d[6 + 4 * 8];
     if (points > 8) points = 8;
     put16(d + 0, h);
-    put16(d + 2, 0);              // item (append)
-    d[4] = 3;                    // filled convex polygon
+    put16(d + 2, 0);      // item (append)
+    d[4] = 3;            // filled convex polygon
     d[5] = (u8)points;
     for (int i = 0; i < points; i++) {
       put16(d + 6 + 4 * i + 0, (u16)xy[2 * i]);
@@ -58,28 +58,25 @@ struct MostSink : Sink {
   }
 };
 
-// ---- PC transport: print the calls --------------------------------------------------------
+// ---- PC transport: count the calls (apex_demo's RasterSink is what shows the picture) --------
 struct PcLogTransport : Transport {
   int n = 0;
-  void send(u16 fkt, const u8 *d, int len) override {
-    (void)d; n++;
-    // kept terse; apex_demo.cpp's RasterSink is the one that shows the picture
-  }
+  void send(u16, const u8 *, int) override { n++; }
 };
 
-// ---- head-unit transport: send over MOST. THE ONE CAR-SIDE STUB ----------------------------
-// On the NBT Evo this must send a StartResultAck (op 6) for function block 0x82 / instance 0 to the
-// cluster, through the head unit's MOST messaging API (the same path the navigation and the
-// reference engine use). That API and the exact parcel framing are NOT confirmed from here, so this
-// returns without sending. Wiring it is the car-side step; until then the daemon runs only with
-// PcLogTransport or a capture Sink.
-struct HeadUnitTransport : Transport {
-  u16 instance;
-  explicit HeadUnitTransport(u16 inst = 0) : instance(inst) {}
+// ---- car transport: forward to the host plugin's own MOST send ------------------------------
+// The plugin provides a C function with the shape of hud.h's call(): it already holds the learned
+// host + handles + nav-priority gate. Apex hands it each method; the plugin puts it on the wire.
+// This is a thin adapter, NOT a second link. The function pointer is set when Apex is built into the
+// plugin; until then it is null and nothing is sent (the daemon runs on PC only).
+typedef bool (*PluginCall)(u16 fkt, const u8 *d, unsigned n);
+
+struct PluginTransport : Transport {
+  PluginCall pluginCall;
+  explicit PluginTransport(PluginCall c = 0) : pluginCall(c) {}
   void send(u16 fkt, const u8 *payload, int n) override {
-    (void)fkt; (void)payload; (void)n;
-    // TODO[needs car]: wrap (fkt, kOpStartResultAck, kFunctionBlock, instance, payload) in a MOST
-    // parcel and send it on the head unit's MOST link. UNVERIFIED until confirmed on the car.
+    if (pluginCall) pluginCall(fkt, payload, (unsigned)n);
+    // else: not built into the plugin yet - see README "needs the car".
   }
 };
 

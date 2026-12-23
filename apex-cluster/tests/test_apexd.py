@@ -42,7 +42,19 @@ def test_stale_blanks_not_wrong_speed():
     assert all("shown=blank" in r for r in after)
 
 
+def test_nav_priority_yields():
+    o = run("--nav")
+    rows = o.strip().splitlines()
+    # while navActive=1 the panel is blank (nav/CarPlay owns the cell)
+    for r in rows:
+        if "navActive=1" in r:
+            assert "shown=blank" in r
+    # and it draws again once nav lets go
+    assert any("navActive=0" in r and "shown=speed" in r for r in rows)
+
+
 if __name__ == "__main__":
     test_sim_draws_live_comfort()
     test_stale_blanks_not_wrong_speed()
+    test_nav_priority_yields()
     print("ok")
