@@ -1,0 +1,15 @@
+6wb-apex-comfort-cluster
+
+A new work based on, and in the style of:
+
+- st1ng/nbtevo-carplay-advanced  (the NBT Evo cluster/HUD drawing engine over MOST)
+  https://github.com/st1ng/nbtevo-carplay-advanced  - PolyForm Noncommercial 1.0.0
+- PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb  (the F-series 6WB drawing findings: cells,
+  colours, drawing rules, HUDTerminal method ids)
+  https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb
+
+The 7-segment digit construction mirrors the exit-number glyph in that engine's hudshapes.h.
+
+This project is licensed under PolyForm Noncommercial 1.0.0 (see LICENSE), the same licence as the
+work it is based on. It is unofficial and not affiliated with or endorsed by BMW, MINI, Apple,
+Harman or the original authors.
