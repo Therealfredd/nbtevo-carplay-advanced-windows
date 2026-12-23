@@ -16,7 +16,7 @@ echo "building with $CXX"
 "$CXX" -std=c++14 -O2 -I "$HERE/src" "$HERE/src/apexd.cpp" -o "$HERE/apexd"
 
 echo "running tests"
-for t in test_apex test_candata test_apexd; do
+for t in test_apex test_candata test_apexd test_apex_plugin; do
   python3 "$HERE/tests/$t.py"
 done
 echo "ok: apex_demo and apexd built, tests pass"
