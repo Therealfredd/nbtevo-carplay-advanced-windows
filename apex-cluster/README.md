@@ -37,6 +37,24 @@ shapes and text, not a re-skinned gauge.
 caller owns (so the transport is swappable and the renderer is testable). When `comfortOn` is false it
 clears our drawing and hands the area back to the navigation.
 
+## The app
+
+| Piece | File | What |
+|---|---|---|
+| Renderer | `src/apex.h` | builds the panel's HUDTerminal calls |
+| Decoders | `src/candata.h` | speed (`0x1A1`) + drive mode (`0x3A7`) from vehicle frames |
+| Data source | `src/source.h` | **one swappable place** for the live data: `SimSource` (PC) or `CanSource` (car). Blanks when data is **missing or stale** - never a wrong speed. |
+| Draw transport | `src/most_sink.h` | `MostSink` turns each draw step into a MOST call: `PcLogTransport` (PC) or `HeadUnitTransport` (car, stubbed) |
+| Daemon | `src/apexd.cpp` | the loop: read source, draw in comfort, blank otherwise, redraw only on change |
+| Install / uninstall | `install/` | put it on the head unit and take it off again, reversibly |
+
+The whole app runs end to end on a PC today with the simulator. The two pieces that need the car are
+isolated behind one interface each (`CanSource.feed()` and `HeadUnitTransport.send()`), so the rest is
+real and tested now, and the car side is a small, clearly-marked wiring job once the sniff confirms it.
+
+**Uninstall restores the car**: `install/uninstall.sh` stops the daemon, puts the boot script back from
+the backup it took, and removes our files. Nothing is left behind.
+
 ## Two honest limits before you build on this
 
 1. **It is not a live gauge.** The navigation cell redraws by swapping whole pictures, roughly **once a
@@ -82,8 +100,16 @@ python3 tests/test_candata.py   # decoders: 0x1A1 speed, 0x3A7 drive mode
 |---|---|
 | Panel renderer (`apex.h`) - HUDTerminal call sequence, 7-seg digits, comfort gate | PC-tested + preview |
 | Signal decoders (`candata.h`) - speed `0x1A1`, drive mode `0x3A7` | PC-tested |
-| Getting those frames on the NBT Evo (the MOST/CAN tap) | **needs the car** (sniff first) |
-| Drawing on the cluster over MOST (the transport behind `Sink`) | **needs the car** |
+| Daemon (`apexd.cpp`) - loop, comfort gate, redraw-on-change, **blank when stale** | PC-tested (`--sim`, `--stale`) |
+| MOST call encoding (`most_sink.h` `MostSink`) | built; outer parcel framing **needs the car** |
+| Getting the frames on the NBT Evo (`CanSource.feed`, the MOST/CAN tap) | **needs the car** (sniff first) |
+| Sending the MOST calls (`HeadUnitTransport.send`) | **needs the car** (stub today) |
+| Install / uninstall on the head unit | reversible by design, **untested on the car** |
+
+**What is assumed, not yet proven on a car:** that the head unit can read speed + drive mode at all,
+the exact signal it reads them from, the MOST parcel framing and send API, and the head-unit paths in
+`install/`. The app is built so that if the sniff changes any of these, only the one isolated piece
+changes - the renderer, daemon and the blank-on-stale safety stay as they are.
 
 `src/apex.h` is pure code (no libc but `memset`, no floating point, no division by a variable) so the
 same source renders on a PC and compiles for the head unit's libc.
