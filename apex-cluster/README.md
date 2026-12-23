@@ -45,15 +45,21 @@ clears our drawing and hands the area back to the navigation.
    live speed smoothly; this panel is for slower, nav-style content. There is no way found to make it
    faster on this hardware.
 
-2. **The live data source is the open piece.** The reference engine reads **no vehicle data at all** -
-   it redraws maneuver pictures from the iPhone's CarPlay messages, and only while CarPlay navigation
-   is active. A real Apex build needs two things it does not provide:
-   - a **drive-mode** read - reported on **CAN `3A7` byte 4 low nibble** (0/3 comfort, 4 sport, 5
-     sport+, 7 eco pro+), which reaches the graphics unit as link msg `0x6D`;
-   - a **vehicle-speed** read - the head unit knows it (the nav's speed-camera distance bar counts down
-     with it), but no public code here taps it.
-   Neither path is verified on a specific car yet. `DataSource` in `src/apex_demo.cpp` is the stub that
-   stands in for both; wiring it to the head unit is the next real step.
+2. **The live data source is split into a done part and an open part.** The reference engine reads
+   **no vehicle data at all** - it redraws maneuver pictures from the iPhone's CarPlay messages, only
+   while CarPlay navigation is active. The two values Apex needs are:
+   - **drive mode** - CAN `3A7`, byte 4 low nibble (0/3 comfort, 4 sport, 5 sport+, 7 eco pro+);
+   - **vehicle speed** - CAN `1A1`, bytes 2-3 little-endian, value / 64 = km/h (converted to mph).
+
+   `src/candata.h` **decodes both** and keeps the latest values (`CanDataSource`). That decoder is
+   **done and PC-tested** (`tests/test_candata.py`): given the frames, it yields 62 mph + comfort.
+
+   What is **not** done, and needs the car: **getting those frames on the head unit.** The NBT Evo is
+   a MOST node that reads vehicle signals over MOST (it gets the clock from MOST `fkt 515`, and knows
+   speed for the nav's speed-camera bar), so the likely tap is a MOST signal, found by **sniffing what
+   the head unit already receives** - exactly how the time message was found. The raw K-CAN decode
+   above is the reference encoding and the fallback if the vehicle bus is tapped directly (gateway /
+   ENET). Until that sniff is done on a car, `feed()` has nothing real to feed.
 
 Because of (2), the panel also only has a cell to draw into while the navigation's HUDTerminal
 instances exist (the navigation owns them; this code reuses them, it never creates them, exactly as
@@ -64,8 +70,20 @@ the reference engine does).
 ```sh
 clang++ -std=c++14 -O2 -I src src/apex_demo.cpp -o apex_demo
 ./apex_demo 62 1        # speed 62, comfort on -> prints the call list, writes apex_cell.ppm
+./apex_demo can         # same, driven by decoded sample CAN frames (CanDataSource)
 python3 tools/apex_preview.py   # writes docs/apex_cell.png
+python3 tests/test_apex.py      # renderer: draw order, comfort-off clears
+python3 tests/test_candata.py   # decoders: 0x1A1 speed, 0x3A7 drive mode
 ```
+
+### What is tested here vs still needs the car
+
+| Part | State |
+|---|---|
+| Panel renderer (`apex.h`) - HUDTerminal call sequence, 7-seg digits, comfort gate | PC-tested + preview |
+| Signal decoders (`candata.h`) - speed `0x1A1`, drive mode `0x3A7` | PC-tested |
+| Getting those frames on the NBT Evo (the MOST/CAN tap) | **needs the car** (sniff first) |
+| Drawing on the cluster over MOST (the transport behind `Sink`) | **needs the car** |
 
 `src/apex.h` is pure code (no libc but `memset`, no floating point, no division by a variable) so the
 same source renders on a PC and compiles for the head unit's libc.

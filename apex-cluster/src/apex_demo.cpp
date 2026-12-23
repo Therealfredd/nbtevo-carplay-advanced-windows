@@ -6,6 +6,7 @@
 //   clang++ -std=c++14 -O2 -I src src/apex_demo.cpp -o apex_demo && ./apex_demo 62
 //
 #include "apex.h"
+#include "candata.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -83,15 +84,35 @@ static void writePPM(const RasterSink &r, const char *path) {
   fclose(f);
 }
 
+// run as `apex_demo can` to drive the panel from decoded CAN frames instead of the stub, showing
+// how the real build feeds CanDataSource (candata.h) from the vehicle tap.
+static void feedSample(CanDataSource &src) {
+  u8 speed100[8] = { 0, 0, 0x00, 0x19, 0, 0, 0, 0 };  // 0x1A1: 100 km/h
+  u8 comfort[5]  = { 0, 0, 0, 0, 0x00 };               // 0x3A7: comfort
+  src.feed(kIdSpeed, speed100, 8);
+  src.feed(kIdDriveMode, comfort, 5);
+}
+
 int main(int argc, char **argv) {
-  int speed = argc > 1 ? atoi(argv[1]) : 62;
-  bool comfort = argc > 2 ? atoi(argv[2]) != 0 : true;
-  StubData data(speed, comfort);
+  int speed;
+  bool comfort;
+  if (argc > 1 && strcmp(argv[1], "can") == 0) {
+    CanDataSource src(/*useMph=*/true);
+    feedSample(src);
+    speed = src.speed();
+    comfort = src.comfortMode();
+  } else {
+    speed = argc > 1 ? atoi(argv[1]) : 62;
+    comfort = argc > 2 ? atoi(argv[2]) != 0 : true;
+    StubData data(speed, comfort);
+    speed = data.speedMph();
+    comfort = data.comfortMode();
+  }
 
   RasterSink sink;
   Handles h = defaults();
   printf("--- HUDTerminal calls for speed=%d comfort=%d ---\n", speed, comfort ? 1 : 0);
-  render(sink, h, data.speedMph(), data.comfortMode());
+  render(sink, h, speed, comfort);
   writePPM(sink, "apex_cell.ppm");
   printf("--- wrote apex_cell.ppm (%dx%d) ---\n", kCellW, kCellH);
   return 0;
